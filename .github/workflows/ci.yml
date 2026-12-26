@@ -16,12 +16,14 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
+          flutter-version: '3.47.6'
           channel: stable
           cache: true
 
       - name: Create stub firebase_options.dart for CI
         run: |
           cat << 'EOF' > lib/firebase_options.dart
+          // ignore_for_file: type=lint
           import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
 
           class DefaultFirebaseOptions {
