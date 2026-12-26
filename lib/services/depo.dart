@@ -88,7 +88,6 @@ class Depo {
       final k = Kullanici(
         uid: cred.user!.uid,
         kullaniciAdi: ad,
-        eposta: gercekEposta ? temizEposta : '',
       );
       await _kullaniciKoleksiyonu.doc(k.uid).set(k.toMap());
       if (gercekEposta) {
@@ -138,25 +137,7 @@ class Depo {
       throw DepoHatasi('Kullanıcı adı veya e-posta gerekli');
     }
     try {
-      String email;
-      if (girdi.contains('@')) {
-        email = girdi;
-      } else {
-        // Önce kullanıcı adına kayıtlı gerçek e-posta var mı diye kontrol et
-        String? kayitliEposta;
-        try {
-          final snap = await _kullaniciKoleksiyonu
-              .where('kullaniciAdi', isEqualTo: girdi)
-              .limit(1)
-              .get();
-          if (snap.docs.isNotEmpty) {
-            final ep = (snap.docs.first.data()['eposta'] as String? ?? '')
-                .trim();
-            if (ep.isNotEmpty) kayitliEposta = ep;
-          }
-        } catch (_) {}
-        email = kayitliEposta ?? _eposta(girdi);
-      }
+      final email = girdi.contains('@') ? girdi : _eposta(girdi);
 
       final cred = await _auth.signInWithEmailAndPassword(
         email: email,

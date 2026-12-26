@@ -59,7 +59,25 @@ Hassas Firebase yapılandırma dosyaları güvenlik nedeniyle repoya dahil edilm
    flutter run
    ```
 
+## Güvenlik Mimarisi
+
+- **Firestore Security Rules ([firestore.rules](firestore.rules)):**
+  - E-posta adresleri Firestore kullanıcı belgelerinde tutulmaz; yalnızca Firebase Auth içinde gizli kalır.
+  - Normal kullanıcılar yalnızca kendi belgelerini güncelleyebilir ve silebilir (`admin`, `kullaniciAdi`, `arkadasKodu` alanları kilitlidir).
+  - Güncelleme kurallarında `email_verified` kontrolü ile puan/coin/çözülen oyun artış sınırları uygulanır.
+  - Oyun koleksiyonu (`oyunlar`) üzerinde yazma yetkisi yalnızca yöneticilere (`esAdmin()`) aittir; ayrıca servis katmanında da admin yetkisi doğrulanır.
+- **Üretim Yol Haritası:** Proje ücretsiz Firebase Spark planı için geliştirilmiştir. Ticari yayın (Google Play / App Store) aşamasında puan/coin mutasyonlarının Firebase Cloud Functions (Blaze) üzerine taşınması planlanmaktadır.
+
+## Testler & CI
+
+```bash
+flutter analyze
+flutter test
+```
+
+Her `main` push ve pull request'inde GitHub Actions (`.github/workflows/ci.yml`) otomatik olarak `flutter analyze` ve `flutter test` kontrollerini çalıştırır.
+
 ## Lisans ve Kaynak Bildirimi
 
-- Bu proje eğitim ve portföy amaçlı geliştirilmiştir.
+- Bu proje [MIT Lisansı](LICENSE) ile lisanslanmıştır.
 - Oyun özetleri **Vikipedi** kaynaklıdır ve **CC BY-SA 4.0** lisansı kapsamında kullanılmaktadır.

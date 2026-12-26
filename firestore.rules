@@ -2,29 +2,78 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{db}/documents {
 
+    function girisYapmis() {
+      return request.auth != null;
+    }
+
+    function epostaDogrulandi() {
+      return girisYapmis() && (
+        request.auth.token.email_verified == true ||
+        (request.auth.token.email is string &&
+          request.auth.token.email.matches('.*@oyunsahnesi\\.app$'))
+      );
+    }
+
     function esAdmin() {
-      return request.auth != null
+      return girisYapmis()
         && get(/databases/$(db)/documents/users/$(request.auth.uid)).data.admin == true;
     }
 
-    match /users/{uid} {
-      allow read: if request.auth != null;
+    function kodDegismedi() {
+      return !('arkadasKodu' in resource.data)
+        || resource.data.arkadasKodu == ''
+        || request.resource.data.arkadasKodu == resource.data.arkadasKodu;
+    }
 
-      allow create: if request.auth.uid == uid
+    function puanGecerli() {
+      let eski = resource.data.get('puan', 0);
+      let yeni = request.resource.data.get('puan', 0);
+      return yeni is int && yeni >= 0 && (yeni - eski) <= 12;
+    }
+
+    function coinGecerli() {
+      let eski = resource.data.get('coin', 50);
+      let yeni = request.resource.data.get('coin', 50);
+      return yeni is int && yeni >= 0 && (yeni - eski) <= 100;
+    }
+
+    function cozulenGecerli() {
+      let eski = resource.data.get('cozulenOyunlar', []);
+      let yeni = request.resource.data.get('cozulenOyunlar', []);
+      return yeni is list && yeni.size() <= eski.size() + 1;
+    }
+
+    match /users/{uid} {
+      // Liderlik tablosu ve arkadaş listesi için yalnızca herkese açık oyun profili okunur
+      // (E-posta adresi bu belgede saklanmaz, yalnızca Firebase Auth'ta tutulur)
+      allow read: if girisYapmis();
+
+      allow create: if girisYapmis()
+        && request.auth.uid == uid
         && request.resource.data.admin == false
-        && request.resource.data.puan == 0;
+        && request.resource.data.puan == 0
+        && request.resource.data.get('coin', 50) == 50
+        && request.resource.data.get('cozulenOyunlar', []).size() == 0
+        && !('eposta' in request.resource.data);
 
       allow update: if esAdmin() || (
-        request.auth.uid == uid
+        epostaDogrulandi()
+        && request.auth.uid == uid
         && request.resource.data.admin == resource.data.admin
         && request.resource.data.kullaniciAdi == resource.data.kullaniciAdi
+        && kodDegismedi()
+        && puanGecerli()
+        && coinGecerli()
+        && cozulenGecerli()
+        && !('eposta' in request.resource.data)
       );
 
-      allow delete: if esAdmin();
+      // Kullanıcı kendi hesabını kalıcı olarak silebilir (Google Play hesap silme politikası)
+      allow delete: if esAdmin() || (girisYapmis() && request.auth.uid == uid);
     }
 
     match /oyunlar/{id} {
-      allow read: if request.auth != null;
+      allow read: if girisYapmis();
       allow write: if esAdmin();
     }
   }

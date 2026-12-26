@@ -1,7 +1,6 @@
 class Kullanici {
   final String uid;
   final String kullaniciAdi;
-  final String eposta;
   final String arkadasKodu;
   final String fotoUrl;
   final bool admin;
@@ -18,7 +17,6 @@ class Kullanici {
   const Kullanici({
     required this.uid,
     required this.kullaniciAdi,
-    this.eposta = '',
     this.arkadasKodu = '',
     this.fotoUrl = '',
     this.admin = false,
@@ -61,7 +59,6 @@ class Kullanici {
     return Kullanici(
       uid: uid,
       kullaniciAdi: m['kullaniciAdi'] as String? ?? '',
-      eposta: (m['eposta'] as String? ?? '').trim(),
       arkadasKodu: kod.isEmpty ? varsayilanKod(uid) : kod,
       fotoUrl: (m['fotoUrl'] as String? ?? '').trim(),
       admin: m['admin'] as bool? ?? false,
@@ -81,7 +78,6 @@ class Kullanici {
 
   Map<String, dynamic> toMap() => {
         'kullaniciAdi': kullaniciAdi,
-        'eposta': eposta,
         'arkadasKodu': arkadasKodu.isEmpty ? varsayilanKod(uid) : arkadasKodu,
         'fotoUrl': fotoUrl,
         'admin': admin,
@@ -98,7 +94,6 @@ class Kullanici {
 
   Kullanici copyWith({
     String? kullaniciAdi,
-    String? eposta,
     String? arkadasKodu,
     String? fotoUrl,
     bool? admin,
@@ -114,7 +109,6 @@ class Kullanici {
   }) => Kullanici(
         uid: uid,
         kullaniciAdi: kullaniciAdi ?? this.kullaniciAdi,
-        eposta: eposta ?? this.eposta,
         arkadasKodu: arkadasKodu ?? this.arkadasKodu,
         fotoUrl: fotoUrl ?? this.fotoUrl,
         admin: admin ?? this.admin,
