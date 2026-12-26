@@ -1,0 +1,31 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+
+    function esAdmin() {
+      return request.auth != null
+        && get(/databases/$(db)/documents/users/$(request.auth.uid)).data.admin == true;
+    }
+
+    match /users/{uid} {
+      allow read: if request.auth != null;
+
+      allow create: if request.auth.uid == uid
+        && request.resource.data.admin == false
+        && request.resource.data.puan == 0;
+
+      allow update: if esAdmin() || (
+        request.auth.uid == uid
+        && request.resource.data.admin == resource.data.admin
+        && request.resource.data.kullaniciAdi == resource.data.kullaniciAdi
+      );
+
+      allow delete: if esAdmin();
+    }
+
+    match /oyunlar/{id} {
+      allow read: if request.auth != null;
+      allow write: if esAdmin();
+    }
+  }
+}
