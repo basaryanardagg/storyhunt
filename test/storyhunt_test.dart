@@ -131,23 +131,30 @@ void main() {
     });
 
     test('GunlukOyunServisi aynı gün aynı oyunu, farklı gün farklı oyunu seçer', () {
-      final gun1a = GunlukOyunServisi.gununAdayi(DateTime(2026, 12, 27));
-      final gun1b = GunlukOyunServisi.gununAdayi(DateTime(2026, 12, 27, 23, 59));
-      final gun2 = GunlukOyunServisi.gununAdayi(DateTime(2026, 12, 28));
+      final havuz = [
+        Oyun(id: 'd1', ad: 'Portal 2', tur: 'Bulmaca', yil: 2011, ozet: 'Özet 1'),
+        Oyun(id: 'd2', ad: 'Celeste', tur: 'Platform', yil: 2018, ozet: 'Özet 2'),
+        Oyun(id: 'd3', ad: 'BioShock', tur: 'Nişancı', yil: 2007, ozet: 'Özet 3'),
+      ];
 
-      expect(gun1a.ad, equals(gun1b.ad));
-      expect(gun1a.ad, isNot(equals(gun2.ad)));
+      final gun1a = GunlukOyunServisi.gununOyunuSec(havuz, DateTime(2026, 12, 27));
+      final gun1b = GunlukOyunServisi.gununOyunuSec(havuz, DateTime(2026, 12, 27, 23, 59));
+      final gun2 = GunlukOyunServisi.gununOyunuSec(havuz, DateTime(2026, 12, 28));
+
+      expect(gun1a, isNotNull);
+      expect(gun1a!.id, equals(gun1b!.id));
+      expect(gun1a.id, isNot(equals(gun2!.id)));
     });
 
-    test('GunlukOyunServisi haricAdlar içindeki mevcut oyunları atlar', () {
-      final tarih = DateTime(2026, 12, 27);
-      final normal = GunlukOyunServisi.gununAdayi(tarih);
-      final haricli = GunlukOyunServisi.gununAdayi(
-        tarih,
-        haricAdlar: {normal.ad},
+    test('GunlukOyunServisi boş veya özetsiz havuzda null döner', () {
+      expect(GunlukOyunServisi.gununOyunuSec([], DateTime(2026, 12, 27)), isNull);
+      expect(
+        GunlukOyunServisi.gununOyunuSec(
+          [Oyun(id: 'd1', ad: 'Boş', tur: 'Aksiyon', yil: 2020, ozet: '')],
+          DateTime(2026, 12, 27),
+        ),
+        isNull,
       );
-
-      expect(haricli.ad.toLowerCase(), isNot(equals(normal.ad.toLowerCase())));
     });
   });
 }

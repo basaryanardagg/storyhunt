@@ -137,25 +137,24 @@ class _OynaEkraniState extends State<OynaEkrani> {
         Oyun? gunlukOyun = widget.baslangicOyunu;
         if (gunlukOyun == null) {
           final sonuclar = await Future.wait([
-            widget.depo.oyunlar(),
+            widget.depo.gunlukOyunlar(),
             widget.depo.kullaniciGetir(widget.kullanici.uid),
           ]);
           if (!mounted) return;
-          final mevcutOyunlar = sonuclar[0] as List<Oyun>;
+          final gunlukHavuz = sonuclar[0] as List<Oyun>;
           final guncel = sonuclar[1] as Kullanici?;
           if (guncel != null) _kullanici = guncel;
-          final haricAdlar = mevcutOyunlar.map((o) => o.ad).toSet();
-          gunlukOyun = await GunlukOyunServisi.gununOyununuYukle(
+          gunlukOyun = GunlukOyunServisi.gununOyunuSec(
+            gunlukHavuz,
             DateTime.now(),
-            haricAdlar: haricAdlar,
           );
         }
         if (!mounted) return;
         if (gunlukOyun == null) {
           setState(() {
             _hata = AppSettings.t(
-              'Günün oyunu yüklenemedi. İnternet bağlantınızı kontrol edin.',
-              'Could not load Daily Challenge. Please check your connection.',
+              'Henüz günlük oyun havuzuna oyun eklenmemiş. Admin panelinden Günlük Oyunlar sekmesine oyun ekleyebilirsiniz.',
+              'No daily games added yet. Add games in Admin Panel → Daily Games.',
             );
             _yukleniyor = false;
           });

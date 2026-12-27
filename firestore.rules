@@ -76,5 +76,10 @@ service cloud.firestore {
       allow read: if girisYapmis();
       allow write: if esAdmin();
     }
+
+    match /gunluk_oyunlar/{id} {
+      allow read: if girisYapmis();
+      allow write: if esAdmin();
+    }
   }
 }

@@ -9,7 +9,13 @@ import '../widgets/ui_parts.dart';
 class OyunDuzenle extends StatefulWidget {
   final Depo depo;
   final Oyun oyun;
-  const OyunDuzenle({super.key, required this.depo, required this.oyun});
+  final bool gunlukMu;
+  const OyunDuzenle({
+    super.key,
+    required this.depo,
+    required this.oyun,
+    this.gunlukMu = false,
+  });
 
   @override
   State<OyunDuzenle> createState() => _OyunDuzenleState();
@@ -95,18 +101,21 @@ class _OyunDuzenleState extends State<OyunDuzenle> {
       final enBilgi = await WikiServisi.bilgiGetir(ad, yil: yil, dil: 'en');
       if (!mounted) return;
 
-      await widget.depo.oyunGuncelle(
-        Oyun(
-          id: widget.oyun.id,
-          ad: ad,
-          tur: _tur.text.trim(),
-          yil: yil,
-          ozet: bilgi.ozet,
-          ozetEn: enBilgi?.ozet ?? widget.oyun.ozetEn,
-          kapakUrl: bilgi.kapakUrl ?? widget.oyun.kapakUrl,
-          gizle: _gizleListesi(),
-        ),
+      final guncelOyun = Oyun(
+        id: widget.oyun.id,
+        ad: ad,
+        tur: _tur.text.trim(),
+        yil: yil,
+        ozet: bilgi.ozet,
+        ozetEn: enBilgi?.ozet ?? widget.oyun.ozetEn,
+        kapakUrl: bilgi.kapakUrl ?? widget.oyun.kapakUrl,
+        gizle: _gizleListesi(),
       );
+      if (widget.gunlukMu) {
+        await widget.depo.gunlukOyunGuncelle(guncelOyun);
+      } else {
+        await widget.depo.oyunGuncelle(guncelOyun);
+      }
 
       if (mounted) Navigator.pop(context, true);
     } on DepoHatasi catch (e) {

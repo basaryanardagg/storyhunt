@@ -34,6 +34,8 @@ class Depo {
       _db.collection('users');
   CollectionReference<Map<String, dynamic>> get _oyunKoleksiyonu =>
       _db.collection('oyunlar');
+  CollectionReference<Map<String, dynamic>> get _gunlukOyunKoleksiyonu =>
+      _db.collection('gunluk_oyunlar');
 
   static String _eposta(String kullaniciAdi) =>
       '${kullaniciAdi.toLowerCase()}@$_alanAdi';
@@ -707,6 +709,52 @@ class Depo {
         });
       }
       await batch.commit();
+    } on DepoHatasi {
+      rethrow;
+    } on FirebaseException catch (e) {
+      throw DepoHatasi('Veritabanı hatası: ${e.code}');
+    }
+  }
+
+  // ---------- Günlük Oyunlar ----------
+
+  Future<List<Oyun>> gunlukOyunlar() async {
+    try {
+      final snap = await _gunlukOyunKoleksiyonu.get();
+      return snap.docs
+          .map((d) => Oyun.fromJson({...d.data(), 'id': d.id}))
+          .toList();
+    } on FirebaseException catch (e) {
+      throw DepoHatasi('Veritabanı hatası: ${e.code}');
+    }
+  }
+
+  Future<void> gunlukOyunKaydet(Oyun o) async {
+    try {
+      await _adminYetkisiDogrula();
+      await _gunlukOyunKoleksiyonu.doc(o.id).set(o.toJson());
+    } on DepoHatasi {
+      rethrow;
+    } on FirebaseException catch (e) {
+      throw DepoHatasi('Veritabanı hatası: ${e.code}');
+    }
+  }
+
+  Future<void> gunlukOyunGuncelle(Oyun o) async {
+    try {
+      await _adminYetkisiDogrula();
+      await _gunlukOyunKoleksiyonu.doc(o.id).set(o.toJson());
+    } on DepoHatasi {
+      rethrow;
+    } on FirebaseException catch (e) {
+      throw DepoHatasi('Veritabanı hatası: ${e.code}');
+    }
+  }
+
+  Future<void> gunlukOyunSil(String id) async {
+    try {
+      await _adminYetkisiDogrula();
+      await _gunlukOyunKoleksiyonu.doc(id).delete();
     } on DepoHatasi {
       rethrow;
     } on FirebaseException catch (e) {

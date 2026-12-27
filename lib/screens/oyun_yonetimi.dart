@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/oyun.dart';
 import '../services/depo.dart';
+import '../services/gunluk_oyun_servisi.dart';
 import '../services/wiki_servisi.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ui_parts.dart';
@@ -24,9 +25,19 @@ class _OyunYonetimiState extends State<OyunYonetimi> {
   final _topluMetin = TextEditingController();
   bool _yukleniyor = false;
   bool _topluYukleniyor = false;
+  bool _gunlukSekmesi = false;
   String _topluIlerleme = '';
-  List<Oyun> _oyunlar = [];
+  List<Oyun> _normalOyunlar = [];
+  List<Oyun> _gunlukOyunlar = [];
   bool _listeYukleniyor = true;
+
+  List<Oyun> get _oyunlar =>
+      _gunlukSekmesi ? _gunlukOyunlar : _normalOyunlar;
+
+  Set<String> get _tumKayitliAdlar => {
+        ..._normalOyunlar.map((o) => o.ad.trim().toLowerCase()),
+        ..._gunlukOyunlar.map((o) => o.ad.trim().toLowerCase()),
+      };
 
   @override
   void initState() {
@@ -45,10 +56,14 @@ class _OyunYonetimiState extends State<OyunYonetimi> {
   }
 
   Future<void> _listeyiYenile() async {
-    final liste = await widget.depo.oyunlar();
+    final sonuclar = await Future.wait([
+      widget.depo.oyunlar(),
+      widget.depo.gunlukOyunlar(),
+    ]);
     if (!mounted) return;
     setState(() {
-      _oyunlar = liste;
+      _normalOyunlar = sonuclar[0];
+      _gunlukOyunlar = sonuclar[1];
       _listeYukleniyor = false;
     });
   }
@@ -64,6 +79,20 @@ class _OyunYonetimiState extends State<OyunYonetimi> {
 
     final ad = _ad.text.trim();
     final yil = int.parse(_yil.text.trim());
+
+    if (_tumKayitliAdlar.contains(ad.toLowerCase())) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            AppSettings.t(
+              'Bu oyun zaten Normal veya Günlük listede kayıtlı (çakışma engellendi)',
+              'This game already exists in Normal or Daily list',
+            ),
+          ),
+        ),
+      );
+      return;
+    }
 
     setState(() => _yukleniyor = true);
     final bilgi = await WikiServisi.bilgiGetir(ad, yil: yil);
@@ -88,18 +117,22 @@ class _OyunYonetimiState extends State<OyunYonetimi> {
     if (!mounted) return;
     setState(() => _yukleniyor = false);
 
-    await widget.depo.oyunKaydet(
-      Oyun(
-        id: DateTime.now().millisecondsSinceEpoch.toString(),
-        ad: ad,
-        tur: _tur.text.trim(),
-        yil: yil,
-        ozet: bilgi.ozet,
-        ozetEn: enBilgi?.ozet ?? '',
-        kapakUrl: bilgi.kapakUrl ?? '',
-        gizle: _gizleListesi(),
-      ),
+    final yeniOyun = Oyun(
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      ad: ad,
+      tur: _tur.text.trim(),
+      yil: yil,
+      ozet: bilgi.ozet,
+      ozetEn: enBilgi?.ozet ?? '',
+      kapakUrl: bilgi.kapakUrl ?? '',
+      gizle: _gizleListesi(),
     );
+
+    if (_gunlukSekmesi) {
+      await widget.depo.gunlukOyunKaydet(yeniOyun);
+    } else {
+      await widget.depo.oyunKaydet(yeniOyun);
+    }
 
     for (final c in [_ad, _tur, _yil, _gizle]) {
       c.clear();
@@ -137,9 +170,15 @@ class _OyunYonetimiState extends State<OyunYonetimi> {
       );
     });
 
-    final mevcut = await widget.depo.oyunlar();
+    final mevcutlar = await Future.wait([
+      widget.depo.oyunlar(),
+      widget.depo.gunlukOyunlar(),
+    ]);
     if (!mounted) return;
-    final mevcutAdlar = mevcut.map((o) => o.ad.trim().toLowerCase()).toSet();
+    final mevcutAdlar = {
+      ...mevcutlar[0].map((o) => o.ad.trim().toLowerCase()),
+      ...mevcutlar[1].map((o) => o.ad.trim().toLowerCase()),
+    };
 
     var eklenen = 0;
     var atlanan = 0;
@@ -215,18 +254,21 @@ class _OyunYonetimiState extends State<OyunYonetimi> {
           ),
         );
       } else {
-        await widget.depo.oyunKaydet(
-          Oyun(
-            id: '${DateTime.now().microsecondsSinceEpoch}_$index',
-            ad: ad,
-            tur: tur,
-            yil: yil,
-            ozet: bilgiForRetry.ozet,
-            kapakUrl: bilgiForRetry.kapakUrl ?? '',
-            ozetEn: enBilgi?.ozet ?? '',
-            gizle: const [],
-          ),
+        final yeniOyun = Oyun(
+          id: '${DateTime.now().microsecondsSinceEpoch}_$index',
+          ad: ad,
+          tur: tur,
+          yil: yil,
+          ozet: bilgiForRetry.ozet,
+          kapakUrl: bilgiForRetry.kapakUrl ?? '',
+          ozetEn: enBilgi?.ozet ?? '',
+          gizle: const [],
         );
+        if (_gunlukSekmesi) {
+          await widget.depo.gunlukOyunKaydet(yeniOyun);
+        } else {
+          await widget.depo.oyunKaydet(yeniOyun);
+        }
         if (!mounted) return;
         mevcutAdlar.add(ad.toLowerCase());
         eklenen++;
@@ -293,7 +335,11 @@ class _OyunYonetimiState extends State<OyunYonetimi> {
     final degisti = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
-        builder: (_) => OyunDuzenle(depo: widget.depo, oyun: o),
+        builder: (_) => OyunDuzenle(
+          depo: widget.depo,
+          oyun: o,
+          gunlukMu: _gunlukSekmesi,
+        ),
       ),
     );
     if (degisti == true) await _listeyiYenile();
@@ -305,10 +351,15 @@ class _OyunYonetimiState extends State<OyunYonetimi> {
       builder: (ctx) => AlertDialog(
         title: Text(AppSettings.t('Oyunu sil', 'Delete game')),
         content: Text(
-          AppSettings.t(
-            '"${o.ad}" silinsin mi? Kullanıcıların bu oyundaki ilerlemesi de temizlenir.',
-            'Delete "${o.ad}"? Players\' progress for this game will also be cleared.',
-          ),
+          _gunlukSekmesi
+              ? AppSettings.t(
+                  '"${o.ad}" günlük oyun havuzundan silinsin mi?',
+                  'Delete "${o.ad}" from the daily game pool?',
+                )
+              : AppSettings.t(
+                  '"${o.ad}" silinsin mi? Kullanıcıların bu oyundaki ilerlemesi de temizlenir.',
+                  'Delete "${o.ad}"? Players\' progress for this game will also be cleared.',
+                ),
         ),
         actions: [
           TextButton(
@@ -323,12 +374,19 @@ class _OyunYonetimiState extends State<OyunYonetimi> {
       ),
     );
     if (onay != true) return;
-    await widget.depo.oyunSil(o.id);
+    if (_gunlukSekmesi) {
+      await widget.depo.gunlukOyunSil(o.id);
+    } else {
+      await widget.depo.oyunSil(o.id);
+    }
     await _listeyiYenile();
   }
 
   @override
   Widget build(BuildContext context) {
+    final bugununGunlukId = _gunlukSekmesi
+        ? GunlukOyunServisi.gununOyunuSec(_gunlukOyunlar, DateTime.now())?.id
+        : null;
     return Scaffold(
       appBar: AppBar(
         title: Text(AppSettings.t('Oyun Yönetimi', 'Game Management')),
@@ -342,22 +400,53 @@ class _OyunYonetimiState extends State<OyunYonetimi> {
                   padding: const EdgeInsets.all(16),
                   children: [
                     GradientHeader(
-                      height: 128,
-                      padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
+                      padding: const EdgeInsets.fromLTRB(24, 24, 24, 28),
                       child: Align(
                         alignment: Alignment.centerLeft,
                         child: Text(
                           AppSettings.t('Oyun Yönetimi', 'Game Management'),
                           style: Theme.of(context).textTheme.headlineMedium
-                              ?.copyWith(
-                                color: Theme.of(context).colorScheme.onPrimary,
-                              ),
+                              ?.copyWith(color: AppTheme.headerForeground),
                         ),
                       ),
                     ),
+                    const SizedBox(height: 14),
+                    SegmentedButton<bool>(
+                      segments: [
+                        ButtonSegment<bool>(
+                          value: false,
+                          icon: const Icon(Icons.layers_rounded),
+                          label: Text(
+                            AppSettings.t(
+                              'Normal (${_normalOyunlar.length})',
+                              'Normal (${_normalOyunlar.length})',
+                            ),
+                          ),
+                        ),
+                        ButtonSegment<bool>(
+                          value: true,
+                          icon: const Icon(Icons.auto_awesome_rounded),
+                          label: Text(
+                            AppSettings.t(
+                              'Günlük (${_gunlukOyunlar.length})',
+                              'Daily (${_gunlukOyunlar.length})',
+                            ),
+                          ),
+                        ),
+                      ],
+                      selected: {_gunlukSekmesi},
+                      onSelectionChanged: (selection) {
+                        setState(() => _gunlukSekmesi = selection.first);
+                      },
+                    ),
                     const SizedBox(height: 16),
                     Text(
-                      AppSettings.t('Yeni oyun ekle', 'Add a new game'),
+                      _gunlukSekmesi
+                          ? AppSettings.t(
+                              'Günlük havuza oyun ekle (00:00\'da otomatik sırayla seçilir)',
+                              'Add to Daily pool (auto-rotates at 00:00)',
+                            )
+                          : AppSettings.t('Yeni oyun ekle', 'Add a new game'),
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 8),
@@ -539,7 +628,35 @@ class _OyunYonetimiState extends State<OyunYonetimi> {
                                   ),
                             ),
                           ),
-                          title: Text('${o.ad} (${o.yil})'),
+                          title: Row(
+                            children: [
+                              Expanded(child: Text('${o.ad} (${o.yil})')),
+                              if (bugununGunlukId == o.id)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppTheme.gold.withValues(alpha: 0.2),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      color: AppTheme.goldRich,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    AppSettings.t('Bugün', 'Today'),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelSmall
+                                        ?.copyWith(
+                                          color: AppTheme.goldRich,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                  ),
+                                ),
+                            ],
+                          ),
                           subtitle: Text(
                             '${o.tur.isEmpty ? AppSettings.t("Tür yok", "No genre") : o.tur} · ${o.ozet.isEmpty ? AppSettings.t("özet yok", "no summary") : AppSettings.t("özet var", "summary available")}',
                           ),

@@ -89,17 +89,14 @@ class _OyunAsamalariEkraniState extends State<OyunAsamalariEkrani> {
       final sonuclar = await Future.wait([
         widget.depo.oyunlar(),
         widget.depo.kullaniciGetir(_kullanici.uid),
+        widget.depo.gunlukOyunlar().catchError((_) => <Oyun>[]),
       ]);
       if (!mounted) return;
       final tumOyunlar = sonuclar[0] as List<Oyun>;
       final guncel = sonuclar[1] as Kullanici?;
+      final gunlukHavuz = sonuclar[2] as List<Oyun>;
       final hazirOyunlar = tumOyunlar.where((o) => o.ozet.isNotEmpty).toList();
-      final haricAdlar = hazirOyunlar.map((o) => o.ad).toSet();
-      final gunluk = await GunlukOyunServisi.gununOyununuYukle(
-        _simdi(),
-        haricAdlar: haricAdlar,
-      );
-      if (!mounted) return;
+      final gunluk = GunlukOyunServisi.gununOyunuSec(gunlukHavuz, _simdi());
       setState(() {
         _oyunlar = hazirOyunlar;
         _gunlukOyun = gunluk;
