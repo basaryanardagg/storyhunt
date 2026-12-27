@@ -3,10 +3,14 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../models/kullanici.dart';
 import '../models/oyun.dart';
 import '../services/depo.dart';
+import '../services/gunluk_oyun_servisi.dart';
+import '../services/ses_servisi.dart';
+import '../services/skor_paylasim.dart';
 import '../services/wiki_servisi.dart';
 import '../theme/app_theme.dart';
 import '../widgets/coin_cuzdan_sheet.dart';
@@ -54,6 +58,7 @@ class OynaEkrani extends StatefulWidget {
   final Kullanici kullanici;
   final Oyun? baslangicOyunu;
   final List<Oyun>? oncedenYuklenenOyunlar;
+  final bool gunlukMod;
 
   const OynaEkrani({
     super.key,
@@ -61,6 +66,7 @@ class OynaEkrani extends StatefulWidget {
     required this.kullanici,
     this.baslangicOyunu,
     this.oncedenYuklenenOyunlar,
+    this.gunlukMod = false,
   });
 
   @override
@@ -127,6 +133,31 @@ class _OynaEkraniState extends State<OynaEkrani> {
       _hata = null;
     });
     try {
+      if (widget.gunlukMod) {
+        final sonuclar = await Future.wait([
+          GunlukOyunServisi.gununOyununuYukle(DateTime.now()),
+          widget.depo.kullaniciGetir(widget.kullanici.uid),
+        ]);
+        if (!mounted) return;
+        final gunlukOyun = sonuclar[0] as Oyun?;
+        final guncel = sonuclar[1] as Kullanici?;
+        if (guncel != null) _kullanici = guncel;
+        if (gunlukOyun == null) {
+          setState(() {
+            _hata = AppSettings.t(
+              'Günün oyunu yüklenemedi. İnternet bağlantınızı kontrol edin.',
+              'Could not load Daily Challenge. Please check your connection.',
+            );
+            _yukleniyor = false;
+          });
+          return;
+        }
+        _oyunlar = [gunlukOyun];
+        setState(() => _yukleniyor = false);
+        _turuBaslat(gunlukOyun);
+        return;
+      }
+
       final hazir = widget.oncedenYuklenenOyunlar;
       if (hazir != null && hazir.isNotEmpty) {
         _oyunlar = hazir.where((o) => o.ozet.isNotEmpty).toList();
@@ -188,6 +219,11 @@ class _OynaEkraniState extends State<OynaEkrani> {
   }
 
   void _yeniTur() {
+    if (widget.gunlukMod) {
+      Navigator.pop(context);
+      return;
+    }
+
     if (_tekrarModu && widget.baslangicOyunu != null) {
       Navigator.pop(context);
       return;
@@ -610,6 +646,7 @@ class _OynaEkraniState extends State<OynaEkrani> {
       );
     }
 
+    SesServisi.ipucuCal();
     setState(() {
       _ipucuSeviyesi = yeniSeviye;
     });
@@ -647,10 +684,40 @@ class _OynaEkraniState extends State<OynaEkrani> {
       _ardisikYanlis = 0;
       _beklemeSaniye = 0;
       FocusScope.of(context).unfocus();
+      SesServisi.dogruCal();
 
       var kazanilan = 0;
       var bonus = 0;
-      if (!_kullanici.cozulenOyunlar.contains(aktif.id)) {
+      if (widget.gunlukMod) {
+        try {
+          final sonuc = await widget.depo.gunlukOyunuTamamla(
+            _kullanici.uid,
+            puan: 12,
+          );
+          if (!mounted) return;
+          if (!sonuc.zatenTamamlandi) {
+            kazanilan = 12;
+          }
+          _kullanici = _kullanici.copyWith(
+            puan: sonuc.yeniPuan,
+            sonGunlukTarihi: GunlukOyunServisi.tarihAnahtari(DateTime.now()),
+            gunlukSeri: sonuc.gunlukSeri,
+          );
+        } on DepoHatasi {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                AppSettings.t(
+                  'İşlem kaydedilemedi, tekrar deneyin',
+                  'Could not save progress, please try again',
+                ),
+              ),
+            ),
+          );
+          return;
+        }
+      } else if (!_kullanici.cozulenOyunlar.contains(aktif.id)) {
         final hatasiz = _buTurYanlis == 0 && _ipucuSeviyesi == 0;
         if (hatasiz) {
           _seri++;
@@ -706,6 +773,7 @@ class _OynaEkraniState extends State<OynaEkrani> {
     }
 
     // Yanlış tahminde seri sıfırlanır, puandan kırar (en az 0) ve benzerliği bildirir
+    SesServisi.yanlisCal();
     _seri = 0;
     _buTurYanlis++;
     final puanOnce = _kullanici.puan;
@@ -1009,15 +1077,65 @@ class _OynaEkraniState extends State<OynaEkrani> {
                             ),
                           ),
                         ),
-                        const SizedBox(height: 20),
+                        const SizedBox(height: 14),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            onPressed: () async {
+                              SesServisi.tikla();
+                              final asamaIndex = _aktif == null
+                                  ? -1
+                                  : _oyunlar.indexWhere(
+                                      (o) => o.id == _aktif!.id,
+                                    );
+                              final metin = SkorPaylasim.metinOlustur(
+                                yanlisSayisi: _buTurYanlis,
+                                ipucuSayisi: _ipucuSeviyesi,
+                                seri: widget.gunlukMod
+                                    ? _kullanici.gunlukSeri
+                                    : _seri,
+                                ingilizce: _dilEnglish,
+                                gunlukMod: widget.gunlukMod,
+                                asamaNo: asamaIndex >= 0
+                                    ? asamaIndex + 1
+                                    : null,
+                              );
+                              await Clipboard.setData(
+                                ClipboardData(text: metin),
+                              );
+                              if (!mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    AppSettings.t(
+                                      'Spoiler\'sız skor kartı kopyalandı!',
+                                      'Spoiler-free score card copied!',
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                            icon: const Icon(Icons.share_rounded),
+                            label: Text(
+                              AppSettings.t('Skoru Paylaş', 'Share Score'),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
                         SizedBox(
                           width: double.infinity,
                           child: FilledButton(
                             onPressed: _yeniTur,
                             child: Text(
-                              (_tekrarModu && widget.baslangicOyunu != null) ||
-                                      (_kalanOyunlar.isEmpty &&
-                                          widget.baslangicOyunu != null)
+                              widget.gunlukMod
+                                  ? AppSettings.t(
+                                      'Ana Menüye Dön',
+                                      'Back to Main Menu',
+                                    )
+                                  : (_tekrarModu &&
+                                            widget.baslangicOyunu != null) ||
+                                        (_kalanOyunlar.isEmpty &&
+                                            widget.baslangicOyunu != null)
                                   ? AppSettings.t(
                                       'Aşamalara Dön',
                                       'Back to Stages',
@@ -1319,7 +1437,9 @@ class _OynaEkraniState extends State<OynaEkrani> {
     final asamaIndex = _aktif == null
         ? -1
         : _oyunlar.indexWhere((o) => o.id == _aktif!.id);
-    final baslik = asamaIndex >= 0
+    final baslik = widget.gunlukMod
+        ? AppSettings.t('Günün Oyunu', 'Daily Challenge')
+        : asamaIndex >= 0
         ? '${asamaIndex + 1}. ${AppSettings.t('Oyun', 'Game')}'
         : AppSettings.t('Tahmin Et', 'Submit Guess');
 

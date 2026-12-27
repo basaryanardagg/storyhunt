@@ -7,14 +7,20 @@ class AppSettings {
 
   static final ValueNotifier<bool> darkMode = ValueNotifier<bool>(false);
   static final ValueNotifier<String> localeCode = ValueNotifier<String>('tr');
+  static final ValueNotifier<bool> soundEnabled = ValueNotifier<bool>(true);
+  static final ValueNotifier<bool> hapticsEnabled = ValueNotifier<bool>(true);
 
   static bool get isDarkMode => darkMode.value;
   static bool get isEnglish => localeCode.value == 'en';
+  static bool get isSoundEnabled => soundEnabled.value;
+  static bool get isHapticsEnabled => hapticsEnabled.value;
 
   static Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
     darkMode.value = prefs.getBool('night_mode') ?? false;
     localeCode.value = prefs.getString('locale_code') ?? 'tr';
+    soundEnabled.value = prefs.getBool('sound_enabled') ?? true;
+    hapticsEnabled.value = prefs.getBool('haptics_enabled') ?? true;
   }
 
   static Future<void> setDarkMode(bool value) async {
@@ -27,6 +33,18 @@ class AppSettings {
     localeCode.value = value;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('locale_code', value);
+  }
+
+  static Future<void> setSoundEnabled(bool value) async {
+    soundEnabled.value = value;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('sound_enabled', value);
+  }
+
+  static Future<void> setHapticsEnabled(bool value) async {
+    hapticsEnabled.value = value;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('haptics_enabled', value);
   }
 
   static String t(String turkish, String english) =>

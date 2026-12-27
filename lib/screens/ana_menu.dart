@@ -1,10 +1,14 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../models/kullanici.dart';
 import '../services/depo.dart';
+import '../services/gunluk_oyun_servisi.dart';
+import '../services/ses_servisi.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ui_parts.dart';
 import 'giris_ekrani.dart';
+import 'oyna_ekrani.dart';
 import 'oyun_asamalari_ekrani.dart';
 import 'oyun_yonetimi.dart';
 import 'liderlik_tablosu_ekrani.dart';
@@ -22,12 +26,54 @@ class AnaMenu extends StatefulWidget {
 
 class _AnaMenuState extends State<AnaMenu> {
   late Kullanici _kullanici;
+  Timer? _gunlukSayacTimer;
+  Duration _geceYarisinaKalan = Duration.zero;
 
   @override
   void initState() {
     super.initState();
     _kullanici = widget.kullanici;
+    _sayaciGuncelle();
     _kullaniciYenile();
+  }
+
+  @override
+  void dispose() {
+    _gunlukSayacTimer?.cancel();
+    super.dispose();
+  }
+
+  bool get _bugunGunlukTamamlandi =>
+      _kullanici.sonGunlukTarihi ==
+      GunlukOyunServisi.tarihAnahtari(DateTime.now());
+
+  Duration _kalanHesapla() {
+    final now = DateTime.now();
+    final yarin = DateTime(now.year, now.month, now.day + 1);
+    final fark = yarin.difference(now);
+    return fark.isNegative ? Duration.zero : fark;
+  }
+
+  String _sureMetni(Duration d) {
+    final toplam = d.inSeconds < 0 ? 0 : d.inSeconds;
+    final saat = (toplam ~/ 3600).toString().padLeft(2, '0');
+    final dakika = ((toplam % 3600) ~/ 60).toString().padLeft(2, '0');
+    final saniye = (toplam % 60).toString().padLeft(2, '0');
+    return '$saat:$dakika:$saniye';
+  }
+
+  void _sayaciGuncelle() {
+    _gunlukSayacTimer?.cancel();
+    _gunlukSayacTimer = null;
+    if (_bugunGunlukTamamlandi) {
+      _geceYarisinaKalan = _kalanHesapla();
+      _gunlukSayacTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (!mounted) return;
+        setState(() {
+          _geceYarisinaKalan = _kalanHesapla();
+        });
+      });
+    }
   }
 
   Future<void> _kullaniciYenile() async {
@@ -35,6 +81,7 @@ class _AnaMenuState extends State<AnaMenu> {
       final k = await widget.depo.kullaniciGetir(widget.kullanici.uid);
       if (!mounted || k == null) return;
       setState(() => _kullanici = k);
+      _sayaciGuncelle();
     } catch (_) {}
   }
   Future<void> _cikisYap(BuildContext context) async {
@@ -70,19 +117,56 @@ class _AnaMenuState extends State<AnaMenu> {
                   AppCard(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 16,
-                      vertical: 10,
+                      vertical: 6,
                     ),
-                    child: SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      secondary: const Icon(Icons.dark_mode),
-                      title: Text(
-                        AppSettings.isEnglish ? 'Dark mode' : 'Gece modu',
-                      ),
-                      value: AppSettings.isDarkMode,
-                      onChanged: (value) {
-                        sheetSetState(() {});
-                        AppSettings.setDarkMode(value);
-                      },
+                    child: Column(
+                      children: [
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          secondary: const Icon(Icons.dark_mode),
+                          title: Text(
+                            AppSettings.isEnglish ? 'Dark mode' : 'Gece modu',
+                          ),
+                          value: AppSettings.isDarkMode,
+                          onChanged: (value) {
+                            SesServisi.tikla();
+                            sheetSetState(() {});
+                            AppSettings.setDarkMode(value);
+                          },
+                        ),
+                        const Divider(height: 1),
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          secondary: const Icon(Icons.volume_up_rounded),
+                          title: Text(
+                            AppSettings.isEnglish
+                                ? 'Sound effects'
+                                : 'Ses efektleri',
+                          ),
+                          value: AppSettings.isSoundEnabled,
+                          onChanged: (value) {
+                            sheetSetState(() {});
+                            AppSettings.setSoundEnabled(value);
+                            if (value) SesServisi.ipucuCal();
+                          },
+                        ),
+                        const Divider(height: 1),
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          secondary: const Icon(Icons.vibration_rounded),
+                          title: Text(
+                            AppSettings.isEnglish
+                                ? 'Haptic feedback'
+                                : 'Titreşim',
+                          ),
+                          value: AppSettings.isHapticsEnabled,
+                          onChanged: (value) {
+                            sheetSetState(() {});
+                            AppSettings.setHapticsEnabled(value);
+                            if (value) SesServisi.tikla();
+                          },
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -217,15 +301,61 @@ class _AnaMenuState extends State<AnaMenu> {
                         icon: Icons.play_arrow_rounded,
                         title: AppSettings.isEnglish ? 'Play' : 'Oyna',
                         featured: true,
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => OyunAsamalariEkrani(
-                              depo: widget.depo,
-                              kullanici: widget.kullanici,
+                        onTap: () async {
+                          SesServisi.tikla();
+                          await Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => OyunAsamalariEkrani(
+                                depo: widget.depo,
+                                kullanici: _kullanici,
+                              ),
                             ),
-                          ),
-                        ),
+                          );
+                          await _kullaniciYenile();
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      _MenuTile(
+                        icon: _bugunGunlukTamamlandi
+                            ? Icons.check_circle_rounded
+                            : Icons.auto_awesome_rounded,
+                        title: _bugunGunlukTamamlandi
+                            ? AppSettings.t(
+                                'Günün Oyunu ✓ (${_sureMetni(_geceYarisinaKalan)})',
+                                'Daily Done ✓ (${_sureMetni(_geceYarisinaKalan)})',
+                              )
+                            : AppSettings.t(
+                                'Günün Oyunu (+12 Puan)',
+                                'Daily Challenge (+12 Pts)',
+                              ),
+                        onTap: () async {
+                          SesServisi.tikla();
+                          if (_bugunGunlukTamamlandi) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  AppSettings.t(
+                                    'Bugünün oyununu çözdün! 🔥 Seri: ${_kullanici.gunlukSeri} • Yeni oyun 00:00\'da.',
+                                    'Today\'s challenge solved! 🔥 Streak: ${_kullanici.gunlukSeri} • Next at 00:00.',
+                                  ),
+                                ),
+                              ),
+                            );
+                            return;
+                          }
+                          await Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => OynaEkrani(
+                                depo: widget.depo,
+                                kullanici: _kullanici,
+                                gunlukMod: true,
+                              ),
+                            ),
+                          );
+                          await _kullaniciYenile();
+                        },
                       ),
                       const SizedBox(height: 12),
                     ],

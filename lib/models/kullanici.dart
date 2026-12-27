@@ -7,6 +7,8 @@ class Kullanici {
   final int puan;
   final int coin;
   final String sonCoinTarihi;
+  final String sonGunlukTarihi;
+  final int gunlukSeri;
   final List<String> cozulenOyunlar;
   final Map<String, int> gunlukAktiflik;
   final List<String> arkadaslar;
@@ -23,6 +25,8 @@ class Kullanici {
     this.puan = 0,
     this.coin = 50,
     this.sonCoinTarihi = '',
+    this.sonGunlukTarihi = '',
+    this.gunlukSeri = 0,
     this.cozulenOyunlar = const [],
     this.gunlukAktiflik = const {},
     this.arkadaslar = const [],
@@ -65,6 +69,8 @@ class Kullanici {
       puan: (m['puan'] as num?)?.toInt() ?? 0,
       coin: (m['coin'] as num?)?.toInt() ?? 50,
       sonCoinTarihi: (m['sonCoinTarihi'] as String? ?? '').trim(),
+      sonGunlukTarihi: (m['sonGunlukTarihi'] as String? ?? '').trim(),
+      gunlukSeri: (m['gunlukSeri'] as num?)?.toInt() ?? 0,
       cozulenOyunlar: List<String>.from(m['cozulenOyunlar'] ?? const []),
       gunlukAktiflik: aktiflik,
       arkadaslar: List<String>.from(m['arkadaslar'] ?? const []),
@@ -84,6 +90,8 @@ class Kullanici {
         'puan': puan,
         'coin': coin,
         'sonCoinTarihi': sonCoinTarihi,
+        'sonGunlukTarihi': sonGunlukTarihi,
+        'gunlukSeri': gunlukSeri,
         'cozulenOyunlar': cozulenOyunlar,
         'gunlukAktiflik': gunlukAktiflik,
         'arkadaslar': arkadaslar,
@@ -100,6 +108,8 @@ class Kullanici {
     int? puan,
     int? coin,
     String? sonCoinTarihi,
+    String? sonGunlukTarihi,
+    int? gunlukSeri,
     List<String>? cozulenOyunlar,
     Map<String, int>? gunlukAktiflik,
     List<String>? arkadaslar,
@@ -115,6 +125,8 @@ class Kullanici {
         puan: puan ?? this.puan,
         coin: coin ?? this.coin,
         sonCoinTarihi: sonCoinTarihi ?? this.sonCoinTarihi,
+        sonGunlukTarihi: sonGunlukTarihi ?? this.sonGunlukTarihi,
+        gunlukSeri: gunlukSeri ?? this.gunlukSeri,
         cozulenOyunlar: cozulenOyunlar ?? this.cozulenOyunlar,
         gunlukAktiflik: gunlukAktiflik ?? this.gunlukAktiflik,
         arkadaslar: arkadaslar ?? this.arkadaslar,

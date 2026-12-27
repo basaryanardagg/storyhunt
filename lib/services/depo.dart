@@ -567,6 +567,69 @@ class Depo {
     }
   }
 
+  /// Günün özel oyununu tamamlar (+12 puan ve günlük seri güncellenir).
+  Future<({int yeniPuan, int gunlukSeri, bool zatenTamamlandi})>
+  gunlukOyunuTamamla(String uid, {int puan = 12}) async {
+    final ref = _kullaniciKoleksiyonu.doc(uid);
+    final simdi = DateTime.now();
+    final bugun = DateTime(simdi.year, simdi.month, simdi.day);
+    final dun = bugun.subtract(const Duration(days: 1));
+    String key(DateTime d) =>
+        '${d.year.toString().padLeft(4, '0')}-'
+        '${d.month.toString().padLeft(2, '0')}-'
+        '${d.day.toString().padLeft(2, '0')}';
+    final bugunKey = key(bugun);
+    final dunKey = key(dun);
+
+    try {
+      var yeniPuan = 0;
+      var yeniSeri = 1;
+      var zatenTamamlandi = false;
+
+      await _db.runTransaction((tx) async {
+        final snap = await tx.get(ref);
+        final veri = snap.data() ?? {};
+        final mevcutPuan = (veri['puan'] as num?)?.toInt() ?? 0;
+        final eskiTarih = (veri['sonGunlukTarihi'] as String? ?? '').trim();
+        final eskiSeri = (veri['gunlukSeri'] as num?)?.toInt() ?? 0;
+
+        if (eskiTarih == bugunKey) {
+          zatenTamamlandi = true;
+          yeniPuan = mevcutPuan;
+          yeniSeri = eskiSeri;
+          return;
+        }
+
+        yeniSeri = eskiTarih == dunKey ? eskiSeri + 1 : 1;
+        yeniPuan = mevcutPuan + puan;
+
+        final aktiflik = <String, int>{};
+        final ham = veri['gunlukAktiflik'];
+        if (ham is Map) {
+          ham.forEach((k, v) {
+            if (k is String && v is num) aktiflik[k] = v.toInt();
+          });
+        }
+        aktiflik[bugunKey] = (aktiflik[bugunKey] ?? 0) + 1;
+
+        tx.update(ref, {
+          'puan': yeniPuan,
+          'sonGunlukTarihi': bugunKey,
+          'gunlukSeri': yeniSeri,
+          'gunlukAktiflik': aktiflik,
+        });
+      });
+
+      return (
+        yeniPuan: yeniPuan,
+        gunlukSeri: yeniSeri,
+        zatenTamamlandi: zatenTamamlandi,
+      );
+    } on FirebaseException catch (e) {
+      throw DepoHatasi('Veritabanı hatası: ${e.code}');
+    }
+  }
+
   /// Yanlış tahminde puanı düşürür, en az 0 olacak şekilde.
   Future<void> puanDus(String uid, int miktar) async {
     final ref = _kullaniciKoleksiyonu.doc(uid);

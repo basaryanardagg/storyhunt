@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oyun_sahnesi/models/kullanici.dart';
 import 'package:oyun_sahnesi/models/oyun.dart';
+import 'package:oyun_sahnesi/services/gunluk_oyun_servisi.dart';
 import 'package:oyun_sahnesi/services/sansur_servisi.dart';
+import 'package:oyun_sahnesi/services/skor_paylasim.dart';
 
 void main() {
   group('SansurServisi', () {
@@ -109,6 +111,32 @@ void main() {
       expect(guncel.puan, equals(52));
       expect(guncel.coin, equals(60));
       expect(guncel.kullaniciAdi, equals('baris'));
+    });
+  });
+
+  group('SkorPaylasim ve GunlukOyunServisi', () {
+    test('SkorPaylasim spoiler olmadan Wordle tarzı metin üretir', () {
+      final metin = SkorPaylasim.metinOlustur(
+        yanlisSayisi: 2,
+        ipucuSayisi: 1,
+        seri: 3,
+        ingilizce: false,
+        asamaNo: 5,
+      );
+
+      expect(metin, contains('StoryHunt 🔎 #5'));
+      expect(metin, contains('❌❌🟩 3. denemede bildim!'));
+      expect(metin, contains('İpucu: 1'));
+      expect(metin, contains('Seri: 3'));
+    });
+
+    test('GunlukOyunServisi aynı gün aynı oyunu, farklı gün farklı oyunu seçer', () {
+      final gun1a = GunlukOyunServisi.gununAdayi(DateTime(2026, 12, 27));
+      final gun1b = GunlukOyunServisi.gununAdayi(DateTime(2026, 12, 27, 23, 59));
+      final gun2 = GunlukOyunServisi.gununAdayi(DateTime(2026, 12, 28));
+
+      expect(gun1a.ad, equals(gun1b.ad));
+      expect(gun1a.ad, isNot(equals(gun2.ad)));
     });
   });
 }
