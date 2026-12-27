@@ -1087,7 +1087,17 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          _profilAvatar(context, colorScheme),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              _profilAvatar(context, colorScheme),
+                              if (!_guncel.admin) ...[
+                                const SizedBox(width: 12),
+                                StreakFlameBadge(streak: _guncel.gunlukSeri),
+                              ],
+                            ],
+                          ),
                           const SizedBox(height: 12),
                           Text(
                             _guncel.kullaniciAdi,

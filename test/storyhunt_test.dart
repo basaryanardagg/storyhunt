@@ -138,5 +138,16 @@ void main() {
       expect(gun1a.ad, equals(gun1b.ad));
       expect(gun1a.ad, isNot(equals(gun2.ad)));
     });
+
+    test('GunlukOyunServisi haricAdlar içindeki mevcut oyunları atlar', () {
+      final tarih = DateTime(2026, 12, 27);
+      final normal = GunlukOyunServisi.gununAdayi(tarih);
+      final haricli = GunlukOyunServisi.gununAdayi(
+        tarih,
+        haricAdlar: {normal.ad},
+      );
+
+      expect(haricli.ad.toLowerCase(), isNot(equals(normal.ad.toLowerCase())));
+    });
   });
 }

@@ -18,6 +18,9 @@ class GunlukOyunAdayi {
 class GunlukOyunServisi {
   GunlukOyunServisi._();
 
+  static String? _cacheTarih;
+  static Oyun? _cacheOyun;
+
   static const List<GunlukOyunAdayi> katalog = [
     GunlukOyunAdayi(ad: 'Portal 2', yil: 2011, tur: 'Bulmaca platform'),
     GunlukOyunAdayi(ad: 'Hades', yil: 2020, tur: 'Roguelike'),
@@ -71,22 +74,46 @@ class GunlukOyunServisi {
       '${tarih.month.toString().padLeft(2, '0')}-'
       '${tarih.day.toString().padLeft(2, '0')}';
 
+  static String _normAd(String s) => s.trim().toLowerCase();
+
   /// Verilen tarih için deterministik olarak günün oyun adayını döner.
-  static GunlukOyunAdayi gununAdayi(DateTime tarih, {int kaydirma = 0}) {
+  /// [haricAdlar] içindeki (Firestore'da zaten bulunan) oyunları atlar.
+  static GunlukOyunAdayi gununAdayi(
+    DateTime tarih, {
+    int kaydirma = 0,
+    Set<String> haricAdlar = const {},
+  }) {
+    final temizHaric = haricAdlar.map(_normAd).toSet();
+    final uygun = katalog
+        .where((a) => !temizHaric.contains(_normAd(a.ad)))
+        .toList();
+    final havuz = uygun.isNotEmpty ? uygun : katalog;
+
     final gunSayisi = DateTime.utc(tarih.year, tarih.month, tarih.day)
         .difference(DateTime.utc(2025, 1, 1))
         .inDays;
-    final indeks = ((gunSayisi + kaydirma) % katalog.length + katalog.length) %
-        katalog.length;
-    return katalog[indeks];
+    final indeks = ((gunSayisi + kaydirma) % havuz.length + havuz.length) %
+        havuz.length;
+    return havuz[indeks];
   }
 
-  /// Vikipedi'den günün oyununun TR/EN özetini ve kapağını çeker.
-  static Future<Oyun?> gununOyununuYukle(DateTime tarih) async {
+  /// Vikipedi'den günün oyununun TR/EN özetini ve kapağını çeker (aynı gün için önbellekli).
+  static Future<Oyun?> gununOyununuYukle(
+    DateTime tarih, {
+    Set<String> haricAdlar = const {},
+  }) async {
     final key = tarihAnahtari(tarih);
+    if (_cacheTarih == key && _cacheOyun != null) {
+      return _cacheOyun;
+    }
+
     // İlk adayda Vikipedi yanıt vermezse sonraki 2 adayı yedek olarak dene
     for (var deneme = 0; deneme < 3; deneme++) {
-      final aday = gununAdayi(tarih, kaydirma: deneme);
+      final aday = gununAdayi(
+        tarih,
+        kaydirma: deneme,
+        haricAdlar: haricAdlar,
+      );
       final sonuclar = await Future.wait([
         WikiServisi.bilgiGetir(aday.ad, yil: aday.yil, dil: 'tr'),
         WikiServisi.bilgiGetir(aday.ad, yil: aday.yil, dil: 'en'),
@@ -97,7 +124,7 @@ class GunlukOyunServisi {
       final ozetEn = (en?.ozet ?? '').trim();
 
       if (ozetTr.isNotEmpty || ozetEn.isNotEmpty) {
-        return Oyun(
+        final oyun = Oyun(
           id: 'daily_$key',
           ad: aday.ad,
           tur: aday.tur,
@@ -106,6 +133,9 @@ class GunlukOyunServisi {
           ozetEn: ozetEn.isNotEmpty ? ozetEn : ozetTr,
           kapakUrl: tr?.kapakUrl ?? en?.kapakUrl ?? '',
         );
+        _cacheTarih = key;
+        _cacheOyun = oyun;
+        return oyun;
       }
     }
     return null;

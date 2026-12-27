@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../models/kullanici.dart';
 import '../models/oyun.dart';
 import '../services/depo.dart';
+import '../services/gunluk_oyun_servisi.dart';
 import '../theme/app_theme.dart';
 import '../widgets/coin_cuzdan_sheet.dart';
 import '../widgets/ui_parts.dart';
@@ -29,6 +30,7 @@ class OyunAsamalariEkrani extends StatefulWidget {
 class _OyunAsamalariEkraniState extends State<OyunAsamalariEkrani> {
   late Kullanici _kullanici;
   List<Oyun> _oyunlar = [];
+  Oyun? _gunlukOyun;
   bool _yukleniyor = true;
   String? _hata;
   Timer? _sayacTimer;
@@ -60,6 +62,9 @@ class _OyunAsamalariEkraniState extends State<OyunAsamalariEkrani> {
 
   bool get _tumOyunlarBitti => _oyunlar.isNotEmpty && _aktifIndex == -1;
 
+  bool get _bugunGunlukTamamlandi =>
+      _kullanici.sonGunlukTarihi == GunlukOyunServisi.tarihAnahtari(_simdi());
+
   Duration _yarinaKalanSure() {
     final now = _simdi();
     final yarinGeceYarisi = DateTime(now.year, now.month, now.day + 1);
@@ -88,8 +93,16 @@ class _OyunAsamalariEkraniState extends State<OyunAsamalariEkrani> {
       if (!mounted) return;
       final tumOyunlar = sonuclar[0] as List<Oyun>;
       final guncel = sonuclar[1] as Kullanici?;
+      final hazirOyunlar = tumOyunlar.where((o) => o.ozet.isNotEmpty).toList();
+      final haricAdlar = hazirOyunlar.map((o) => o.ad).toSet();
+      final gunluk = await GunlukOyunServisi.gununOyununuYukle(
+        _simdi(),
+        haricAdlar: haricAdlar,
+      );
+      if (!mounted) return;
       setState(() {
-        _oyunlar = tumOyunlar.where((o) => o.ozet.isNotEmpty).toList();
+        _oyunlar = hazirOyunlar;
+        _gunlukOyun = gunluk;
         if (guncel != null) _kullanici = guncel;
         _yukleniyor = false;
       });
@@ -115,7 +128,7 @@ class _OyunAsamalariEkraniState extends State<OyunAsamalariEkrani> {
   void _sayaciGuncelle() {
     _sayacTimer?.cancel();
     _sayacTimer = null;
-    if (_tumOyunlarBitti) {
+    if (_tumOyunlarBitti || _bugunGunlukTamamlandi) {
       _kalanSure = _yarinaKalanSure();
       _sayacTimer = Timer.periodic(const Duration(seconds: 1), (_) {
         if (!mounted) return;
@@ -124,6 +137,151 @@ class _OyunAsamalariEkraniState extends State<OyunAsamalariEkrani> {
         });
       });
     }
+  }
+
+  Future<void> _gunlukAsamayiAc(Oyun oyun) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => OynaEkrani(
+          depo: widget.depo,
+          kullanici: _kullanici,
+          baslangicOyunu: oyun,
+          gunlukMod: true,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    await _verileriYukle();
+  }
+
+  Widget _gunlukAsamaKarti(int sira, Oyun oyun) {
+    final cozuldu = _bugunGunlukTamamlandi;
+    final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    if (cozuldu) {
+      return AppCard(
+        onTap: () => _gunlukAsamayiAc(oyun),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: AppTheme.gold.withValues(alpha: 0.18),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: AppTheme.goldRich.withValues(alpha: 0.6),
+                ),
+              ),
+              child: const Icon(
+                Icons.auto_awesome_rounded,
+                color: AppTheme.goldRich,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '$sira. ${oyun.ad}',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    AppSettings.t(
+                      'Günün Oyunu ✓ • Yeni oyun: ${_sureMetni(_kalanSure)}',
+                      'Daily Game ✓ • Next in: ${_sureMetni(_kalanSure)}',
+                    ),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              Icons.check_circle_rounded,
+              color: colorScheme.tertiary,
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Material(
+      color: isDark ? AppTheme.indigoMid : AppTheme.midnight,
+      borderRadius: BorderRadius.circular(24),
+      child: InkWell(
+        onTap: () => _gunlukAsamayiAc(oyun),
+        borderRadius: BorderRadius.circular(24),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(
+              color: AppTheme.gold.withValues(alpha: 0.85),
+              width: 1.6,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: AppTheme.gold.withValues(alpha: 0.22),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: AppTheme.gold.withValues(alpha: 0.20),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Icon(
+                  Icons.auto_awesome_rounded,
+                  color: AppTheme.gold,
+                  size: 26,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '$sira. ${AppSettings.t('Günün Oyunu', 'Daily Challenge')}',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        color: AppTheme.headerForeground,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      AppSettings.t(
+                        'Özel günlük aşama • +12 Puan',
+                        'Special daily stage • +12 Pts',
+                      ),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppTheme.gold,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(
+                Icons.arrow_forward_rounded,
+                color: AppTheme.gold,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _asamayiAc(Oyun oyun) async {
@@ -460,7 +618,11 @@ class _OyunAsamalariEkraniState extends State<OyunAsamalariEkrani> {
                         _asamaButonu(i, _oyunlar[i], aktifIndex),
                         const SizedBox(height: 12),
                       ],
-                      if (_tumOyunlarBitti)
+                      if (_gunlukOyun != null) ...[
+                        _gunlukAsamaKarti(_oyunlar.length + 1, _gunlukOyun!),
+                        const SizedBox(height: 12),
+                      ],
+                      if (_tumOyunlarBitti && _gunlukOyun == null)
                         OutlinedButton(
                           onPressed: null,
                           style: OutlinedButton.styleFrom(

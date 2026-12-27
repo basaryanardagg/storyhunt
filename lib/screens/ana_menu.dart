@@ -262,7 +262,37 @@ class _AnaMenuState extends State<AnaMenu> {
             height: 176,
             padding: const EdgeInsets.fromLTRB(24, 18, 24, 48),
             child: Center(
-              child: _profilAvatar(themedContext, themedColorScheme),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  _profilAvatar(themedContext, themedColorScheme),
+                  if (!_kullanici.admin) ...[
+                    const SizedBox(width: 12),
+                    StreakFlameBadge(
+                      streak: _kullanici.gunlukSeri,
+                      onTap: () {
+                        SesServisi.tikla();
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              _kullanici.gunlukSeri > 0
+                                  ? AppSettings.t(
+                                      '🔥 ${_kullanici.gunlukSeri} günlük seridesin! Her gün Günün Oyunu\'nu çözerek seriyi büyüt.',
+                                      '🔥 You are on a ${_kullanici.gunlukSeri}-day streak! Solve the Daily Challenge each day to keep it alive.',
+                                    )
+                                  : AppSettings.t(
+                                      'Serini başlatmak için bugünün Günün Oyunu\'nu çöz!',
+                                      'Solve today\'s Daily Challenge to start your streak!',
+                                    ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
           Transform.translate(

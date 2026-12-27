@@ -134,14 +134,23 @@ class _OynaEkraniState extends State<OynaEkrani> {
     });
     try {
       if (widget.gunlukMod) {
-        final sonuclar = await Future.wait([
-          GunlukOyunServisi.gununOyununuYukle(DateTime.now()),
-          widget.depo.kullaniciGetir(widget.kullanici.uid),
-        ]);
+        Oyun? gunlukOyun = widget.baslangicOyunu;
+        if (gunlukOyun == null) {
+          final sonuclar = await Future.wait([
+            widget.depo.oyunlar(),
+            widget.depo.kullaniciGetir(widget.kullanici.uid),
+          ]);
+          if (!mounted) return;
+          final mevcutOyunlar = sonuclar[0] as List<Oyun>;
+          final guncel = sonuclar[1] as Kullanici?;
+          if (guncel != null) _kullanici = guncel;
+          final haricAdlar = mevcutOyunlar.map((o) => o.ad).toSet();
+          gunlukOyun = await GunlukOyunServisi.gununOyununuYukle(
+            DateTime.now(),
+            haricAdlar: haricAdlar,
+          );
+        }
         if (!mounted) return;
-        final gunlukOyun = sonuclar[0] as Oyun?;
-        final guncel = sonuclar[1] as Kullanici?;
-        if (guncel != null) _kullanici = guncel;
         if (gunlukOyun == null) {
           setState(() {
             _hata = AppSettings.t(

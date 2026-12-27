@@ -376,3 +376,80 @@ class ErrorRetryView extends StatelessWidget {
     );
   }
 }
+
+class StreakFlameBadge extends StatelessWidget {
+  final int streak;
+  final VoidCallback? onTap;
+
+  const StreakFlameBadge({
+    super.key,
+    required this.streak,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final active = streak > 0;
+    final flameColor = active ? const Color(0xFFFF8C24) : AppTheme.gold.withValues(alpha: 0.45);
+
+    final badge = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+      decoration: BoxDecoration(
+        color: AppTheme.midnightSurface.withValues(alpha: 0.85),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: active
+              ? const Color(0xFFFF9F2E)
+              : AppTheme.gold.withValues(alpha: 0.35),
+          width: 1.5,
+        ),
+        boxShadow: active
+            ? [
+                BoxShadow(
+                  color: const Color(0xFFFF8C24).withValues(alpha: 0.38),
+                  blurRadius: 12,
+                  spreadRadius: 1,
+                ),
+              ]
+            : null,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.local_fire_department_rounded,
+            size: 20,
+            color: flameColor,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            '$streak',
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+              color: active
+                  ? AppTheme.headerForeground
+                  : AppTheme.headerForeground.withValues(alpha: 0.7),
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
+      ),
+    );
+
+    final tip = AppSettings.t(
+      'Günlük Seri: $streak gün',
+      'Daily Streak: $streak days',
+    );
+
+    if (onTap == null) {
+      return Tooltip(message: tip, child: badge);
+    }
+    return Tooltip(
+      message: tip,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: badge,
+      ),
+    );
+  }
+}
