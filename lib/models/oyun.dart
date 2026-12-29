@@ -79,7 +79,7 @@ class Oyun {
       final desen = RegExp(
         '(?<![\\p{L}\\p{N}])$kaynak(?![\\p{L}\\p{N}])',
         unicode: true,
-        caseSensitive: false,
+        caseSensitive: k.length <= 2,
       );
       sonuc = sonuc.replaceAll(desen, '[?]');
     }

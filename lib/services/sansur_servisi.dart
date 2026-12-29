@@ -28,11 +28,18 @@ class SansurServisi {
     'viking', 'asya', 'afrika', 'new', 'york', 'new york', 'londra', 'tokyo',
     'paris', 'berlin', 'moskova', 'jersey', 'brooklyn', 'manhattan', 'queens',
     'bronx',
-    // Aylar / günler / platformlar
+    // Aylar / günler / platformlar / kısa kısaltma ve durak kelimeler
     'ocak', 'şubat', 'mart', 'nisan', 'mayıs', 'haziran', 'temmuz', 'ağustos',
     'eylül', 'ekim', 'kasım', 'aralık', 'pazartesi', 'salı', 'çarşamba',
     'perşembe', 'cuma', 'cumartesi', 'pazar', 'windows', 'playstation', 'xbox',
-    'nintendo', 'switch', 'linux', 'macos', 'android', 'ios', 'pc',
+    'nintendo', 'switch', 'linux', 'macos', 'android', 'ios', 'pc', 'tv', 'vr',
+    'hd', '3d', '2d', 'ai', 'os', 'uk', 'us', 'eu', 'jp', 'tr', 'dr', 'mr',
+    'ms', 'st', 'ki', 'ne', 'mi', 'mı', 'mu', 'mü', 'bi', 'el', 'ev', 'su',
+    'at', 'ay', 'az', 'et', 'il', 'iz', 'ok', 'ol', 'ot', 'oy', 'öz', 'un',
+    'in', 'to', 'of', 'by', 'or', 'as', 'is', 'it', 'be', 'do', 'go', 'he',
+    'me', 'my', 'no', 'so', 'up', 'we', 'an', 'if', 'the', 'and', 'for', 'are',
+    'but', 'not', 'you', 'all', 'can', 'was', 'one', 'our', 'out', 'his',
+    'has', 'had', 'its', 'who', 'now', 'old', 'see', 'two', 'way', 'day',
   };
 
   static final _kelimeDeseni = RegExp(
@@ -57,9 +64,10 @@ class SansurServisi {
   }) {
     final sonuc = <String>{};
 
-    void ekle(String aday) {
+    void ekle(String aday, {bool kisaOzelIsim = false}) {
       final temiz = aday.trim();
-      if (temiz.length < 3) return;
+      final minUzunluk = kisaOzelIsim ? 2 : 3;
+      if (temiz.length < minUzunluk) return;
       final n = _norm(temiz);
       if (_atlananKelimeler.contains(n)) return;
       if (_sayiDeseni.hasMatch(temiz)) return;
@@ -149,10 +157,10 @@ class SansurServisi {
         if (uygun.length >= 2 || numaraliYer) {
           ekle(parcalar.join(' '));
           for (final p in uygun) {
-            if (p.length >= 4) ekle(p);
+            if (p.length >= 2) ekle(p, kisaOzelIsim: true);
           }
         } else if (uygun.length == 1) {
-          ekle(uygun.first);
+          ekle(uygun.first, kisaOzelIsim: true);
         }
 
         cumleBasi = false;
@@ -184,7 +192,7 @@ class SansurServisi {
           if (uygun.length >= 2) {
             ekle(parcalar.join(' '));
             for (final p in uygun) {
-              if (p.length >= 4) ekle(p);
+              if (p.length >= 2) ekle(p, kisaOzelIsim: true);
             }
           }
         }

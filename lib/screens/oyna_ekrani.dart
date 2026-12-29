@@ -80,7 +80,7 @@ class _OynaEkraniState extends State<OynaEkrani> {
   static const _ipucuMaliyeti = 3;
   static const _ipucuCoinMaliyeti = 20;
   static const _maxArdisikYanlis = 3;
-  static const _beklemeSuresi = 15;
+  static const _beklemeSuresi = 3;
   static const _griFiltre = ColorFilter.matrix(<double>[
     0.2126, 0.7152, 0.0722, 0, 0,
     0.2126, 0.7152, 0.0722, 0, 0,
@@ -1352,6 +1352,8 @@ class _OynaEkraniState extends State<OynaEkrani> {
             TextField(
               controller: _tahmin,
               enabled: !cevaplandi && !_beklemede,
+              maxLength: 50,
+              inputFormatters: [LengthLimitingTextInputFormatter(50)],
               onSubmitted: (_) => _kontrolEt(),
               style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
               decoration: InputDecoration(

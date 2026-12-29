@@ -172,6 +172,7 @@ class _OyunDuzenleState extends State<OyunDuzenle> {
                     children: [
                       TextFormField(
                         controller: _ad,
+                        maxLength: 50,
                         onChanged: (_) => setState(() {}),
                         validator: (value) {
                           if ((value ?? '').trim().length < 2) {

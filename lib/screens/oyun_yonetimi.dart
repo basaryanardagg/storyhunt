@@ -457,6 +457,7 @@ class _OyunYonetimiState extends State<OyunYonetimi> {
                           children: [
                             TextFormField(
                               controller: _ad,
+                              maxLength: 50,
                               validator: (value) =>
                                   value?.trim().isNotEmpty == true
                                   ? null

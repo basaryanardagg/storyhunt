@@ -61,6 +61,13 @@ test/
   - Users can only create, update, and delete their own `users/{uid}` document; `admin`, `kullaniciAdi`, and `arkadasKodu` are immutable.
   - Updates enforce `email_verified` and strict per-operation bounds on `puan`, `coin`, and `cozulenOyunlar`.
   - Write access to `oyunlar` is restricted to admins both in Firestore rules (`esAdmin()`) and in the service layer.
+- **Release Hardening & Dependency Audits:**
+  - Android release builds enable R8/ProGuard shrinking and obfuscation (`isMinifyEnabled = true`, `isShrinkResources = true`, `proguard-rules.pro`).
+  - Recommended obfuscated release build:
+    ```bash
+    flutter build appbundle --release --obfuscate --split-debug-info=build/debug-info
+    ```
+  - Automated weekly security & dependency checks via **GitHub Dependabot** (`.github/dependabot.yml`).
 - **Production Roadmap:** Built on the free Firebase Spark plan. For commercial store release, score/coin mutations are designed to migrate cleanly to Firebase Cloud Functions (Blaze).
 
 ### Setup
@@ -128,6 +135,13 @@ GitHub Actions (`.github/workflows/ci.yml`) automatically runs `flutter analyze`
   - Normal kullanıcılar yalnızca kendi `users/{uid}` belgelerini oluşturabilir, güncelleyebilir ve silebilir (`admin`, `kullaniciAdi`, `arkadasKodu` kilitlidir).
   - Güncelleme kurallarında `email_verified` kontrolü ile puan/coin/çözülen oyun artış sınırları uygulanır.
   - `oyunlar` koleksiyonu üzerinde yazma yetkisi hem Firestore kurallarında (`esAdmin()`) hem de servis katmanında yalnızca yöneticilere aittir.
+- **Release Güvenliği & Bağımlılık Denetimi:**
+  - Android release derlemelerinde R8/ProGuard küçültme ve kod gizleme (`isMinifyEnabled = true`, `isShrinkResources = true`, `proguard-rules.pro`) etkindir.
+  - Güvenli release komutu:
+    ```bash
+    flutter build appbundle --release --obfuscate --split-debug-info=build/debug-info
+    ```
+  - **GitHub Dependabot** (`.github/dependabot.yml`) ile haftalık otomatik paket güvenlik taraması aktiftir.
 - **Üretim Yol Haritası:** Proje ücretsiz Firebase Spark planı için geliştirilmiştir. Ticari mağaza yayını aşamasında puan/coin mutasyonlarının Firebase Cloud Functions (Blaze) üzerine taşınması planlanmaktadır.
 
 ### Kurulum

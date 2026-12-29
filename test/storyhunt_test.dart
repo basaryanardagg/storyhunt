@@ -40,6 +40,23 @@ void main() {
       expect(kelimeler, isNot(contains('oyun')));
       expect(kelimeler, isNot(contains('karakter')));
     });
+
+    test('2 harfli özel karakter isimlerini (örn. Yu) sansürler, TV/ve kelimelerini korur', () {
+      final oyun = Oyun(
+        id: 'p4g',
+        ad: 'Persona 4 Golden',
+        tur: 'JRPG',
+        yil: 2012,
+        ozet:
+            "11 Nisan 2011'de Yu Narukami, amcası Ryotaro Dojima ile yaşamak için Inaba'ya gelir. Bir TV spikeri kaybolur; Yu ve arkadaşları gizemi çözer.",
+      );
+
+      final gizli = oyun.gizliOzet;
+      expect(gizli, isNot(contains('Yu')));
+      expect(gizli, isNot(contains('Narukami')));
+      expect(gizli, contains('TV'));
+      expect(gizli, contains('ve'));
+    });
   });
 
   group('Oyun sansürleme (gizliMetin)', () {
