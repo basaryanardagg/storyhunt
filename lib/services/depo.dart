@@ -117,6 +117,18 @@ class Depo {
     }
   }
 
+  Future<void> sifreSifirlamaGonder(String eposta) async {
+    final temiz = eposta.trim().toLowerCase();
+    if (!_epostaDeseni.hasMatch(temiz)) {
+      throw DepoHatasi('Geçerli bir e-posta adresi girin');
+    }
+    try {
+      await _auth.sendPasswordResetEmail(email: temiz);
+    } on FirebaseAuthException catch (e) {
+      throw DepoHatasi(_hataMesaji(e));
+    }
+  }
+
   Future<bool> epostaDogrulandiMi() async {
     final user = _auth.currentUser;
     if (user == null) return false;

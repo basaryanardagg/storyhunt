@@ -8,6 +8,7 @@ import '../theme/app_theme.dart';
 import '../widgets/ui_parts.dart';
 import 'ana_menu.dart';
 import 'kayit_ekrani.dart';
+import 'sifre_sifirlama_ekrani.dart';
 
 class GirisEkrani extends StatefulWidget {
   final Depo depo;
@@ -132,6 +133,19 @@ class _GirisEkraniState extends State<GirisEkrani> {
     Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => KayitEkrani(depo: widget.depo)),
+    );
+  }
+
+  void _sifremiUnuttum() {
+    final mevcut = _ad.text.trim();
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SifreSifirlamaEkrani(
+          depo: widget.depo,
+          baslangicEposta: mevcut.contains('@') ? mevcut : null,
+        ),
+      ),
     );
   }
 
@@ -311,13 +325,30 @@ class _GirisEkraniState extends State<GirisEkrani> {
                                     : AppSettings.t('Giriş Yap', 'Log In'),
                               ),
                             ),
-                            const SizedBox(height: 4),
-                            TextButton(
+                            const SizedBox(height: 10),
+                            OutlinedButton.icon(
                               onPressed: (_yukleniyor || _kilitli)
                                   ? null
                                   : _kayitOl,
-                              child: Text(
+                              icon: const Icon(Icons.person_add_outlined),
+                              label: Text(
                                 AppSettings.t('Kayıt Ol', 'Register'),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            TextButton.icon(
+                              onPressed: (_yukleniyor || _kilitli)
+                                  ? null
+                                  : _sifremiUnuttum,
+                              icon: const Icon(
+                                Icons.lock_reset_rounded,
+                                size: 18,
+                              ),
+                              label: Text(
+                                AppSettings.t(
+                                  'Şifremi Unuttum',
+                                  'Forgot Password',
+                                ),
                               ),
                             ),
                             const SizedBox(height: 6),

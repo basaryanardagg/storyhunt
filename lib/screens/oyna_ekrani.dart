@@ -283,9 +283,18 @@ class _OynaEkraniState extends State<OynaEkrani> {
       _gizliMetinAl(secilen);
     }
 
+    final oncedenCozuldu =
+        secilen != null &&
+        ((widget.gunlukMod &&
+                _kullanici.sonGunlukTarihi ==
+                    GunlukOyunServisi.tarihAnahtari(DateTime.now())) ||
+            (!widget.gunlukMod &&
+                widget.baslangicOyunu != null &&
+                _kullanici.cozulenOyunlar.contains(secilen.id)));
+
     setState(() {
       _aktif = secilen;
-      _dogru = null;
+      _dogru = oncedenCozuldu ? true : null;
       _sonKazanilanPuan = 0;
       _sonSeriBonusu = 0;
       _yanlisMesaj = null;
@@ -422,13 +431,24 @@ class _OynaEkraniState extends State<OynaEkrani> {
     final charSim = 1.0 - (_levenshtein(nt, nh) / maxLen);
 
     const kucukBaglaclar = {'the', 'of', 'and', 'a', 'an', 've', 'ile'};
+    final sayiDeseni = RegExp(r'^\d+$');
     final tTokens = nt
         .split(' ')
-        .where((w) => w.isNotEmpty && !kucukBaglaclar.contains(w))
+        .where(
+          (w) =>
+              w.isNotEmpty &&
+              !kucukBaglaclar.contains(w) &&
+              !sayiDeseni.hasMatch(w),
+        )
         .toList();
     final hTokens = nh
         .split(' ')
-        .where((w) => w.isNotEmpty && !kucukBaglaclar.contains(w))
+        .where(
+          (w) =>
+              w.isNotEmpty &&
+              !kucukBaglaclar.contains(w) &&
+              !sayiDeseni.hasMatch(w),
+        )
         .toList();
 
     var tokenSim = 0.0;
@@ -446,8 +466,13 @@ class _OynaEkraniState extends State<OynaEkrani> {
         final uzunEslesme = tTokens.any(
           (tw) => tw.length >= 4 && hTokens.contains(tw),
         );
-        tokenSim = kapsama == 1.0 && uzunEslesme && dice < 0.5 ? 0.5 : dice;
+        tokenSim = kapsama == 1.0 && uzunEslesme && dice < 0.65 ? 0.65 : dice;
       }
+    }
+
+    // Hiç ortak gerçek kelime yoksa (ör. sadece sondaki "2" tutuyorsa) karakter benzerliğini sıkı tut
+    if (tokenSim == 0.0 && charSim < 0.65) {
+      return charSim * 0.5;
     }
 
     return charSim > tokenSim ? charSim : tokenSim;
@@ -810,7 +835,7 @@ class _OynaEkraniState extends State<OynaEkrani> {
 
     final benzerlik = _benzerlikOrani(hamTahmin, aktif.ad);
     final yuzde = (benzerlik * 100).round().clamp(0, 99);
-    final yakin = benzerlik >= 0.40 && normTahmin.length >= 3;
+    final yakin = benzerlik >= 0.62 && normTahmin.length >= 3;
     final cezaMetni = kirilan > 0
         ? AppSettings.t(
             '-$kirilan puan (Kalan: ${_kullanici.puan})',
